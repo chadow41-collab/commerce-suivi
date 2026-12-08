@@ -214,7 +214,9 @@ async function handle(req, res) {
   if (pathname.startsWith("/api/")) return sendJson(res, 404, { error: "Route API introuvable." });
   const requested = pathname === "/" ? "/index.html" : pathname;
   const file = path.resolve(ROOT, "." + requested);
-  if (!file.startsWith(ROOT + path.sep) && file !== path.join(ROOT, "index.html")) return sendJson(res, 403, { error: "Accès refusé." });
+  const relative = path.relative(ROOT, file).split(path.sep).join("/");
+  const publicFiles = new Set(["index.html", "styles.css", "app.js"]);
+  if (!publicFiles.has(relative)) return sendJson(res, 403, { error: "Accès refusé." });
   fs.readFile(file, (err, content) => {
     if (err) return sendJson(res, 404, { error: "Fichier introuvable." });
     res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream", "X-Content-Type-Options": "nosniff" });
