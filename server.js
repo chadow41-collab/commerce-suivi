@@ -8,10 +8,14 @@ const DATA_DIR = path.join(ROOT, "data");
 const DATA_FILE = path.join(DATA_DIR, "finance.json");
 const ENV_FILE = path.join(ROOT, ".env");
 if (fs.existsSync(ENV_FILE)) {
-  const lines = fs.readFileSync(ENV_FILE, "utf8").split(/\\r?\\n/);
+  const lines = fs.readFileSync(ENV_FILE, "utf8").split(/\r?\n/);
   for (const line of lines) {
-    const match = line.match(/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)\\s*$/);
-    if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].replace(/^["\u0027]|["\u0027]$/g, "");
+    const index = line.indexOf("=");
+    if (index < 1) continue;
+    const key = line.slice(0, index).trim();
+    let value = line.slice(index + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && process.env[key] === undefined) process.env[key] = value;
   }
 }
 const PORT = Number(process.env.PORT || 3000);
