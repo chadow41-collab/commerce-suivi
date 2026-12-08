@@ -502,6 +502,12 @@ async function checkConnection() {
     result.textContent="Serveur non détecté. Lancez « npm start » dans le dossier du projet.";
   }
 }
+function go(page) {
+  const allowed = ["dashboard","transactions","opportunities","connectors","notes","assistant"];
+  if (!allowed.includes(page)) return;
+  currentPage = page;
+  render();
+}
 function render() {
   const pages={dashboard:dashboardPage,transactions:transactionsPage,opportunities:opportunitiesPage,connectors:connectorsPage,notes:notesPage,assistant:assistantPage};
   const names={dashboard:"Vue financière",transactions:"Transactions",opportunities:"Rentabilité des secteurs",connectors:"Connexion en direct",notes:"Notes",assistant:"Agent financier"};
