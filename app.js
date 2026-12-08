@@ -1,41 +1,431 @@
-const KEY='commerce-suivi-v1';
-const seed={products:[{id:1,name:'Cahier A4',sku:'PAP-001',category:'Papeterie',price:2.5,stock:84,minimum:20},{id:2,name:'Stylo bleu',sku:'PAP-002',category:'Papeterie',price:1.2,stock:12,minimum:25},{id:3,name:'Cartouche imprimante',sku:'INF-014',category:'Informatique',price:29.9,stock:7,minimum:5},{id:4,name:'Ramette papier',sku:'PAP-010',category:'Papeterie',price:5.8,stock:0,minimum:10},{id:5,name:'Clé USB 32 Go',sku:'INF-021',category:'Informatique',price:8.9,stock:31,minimum:10}],notes:[{id:1,title:'Commande fournisseur',body:'Penser à commander des stylos bleus et des ramettes papier avant vendredi.',date:new Date().toISOString()},{id:2,title:'À vérifier',body:'Mettre à jour les prix du rayon informatique.',date:new Date().toISOString()}],movements:[{id:1,product:'Cahier A4',type:'Entrée',quantity:24,date:new Date(Date.now()-3600000).toISOString(),reason:'Réapprovisionnement'},{id:2,product:'Stylo bleu',type:'Sortie',quantity:8,date:new Date(Date.now()-7200000).toISOString(),reason:'Vente comptoir'}]};
-let db=load();let currentPage='dashboard';let toastTimer;
-function load(){try{return JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch{return structuredClone(seed)}}
-function save(){localStorage.setItem(KEY,JSON.stringify(db))}
-function money(n){return new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(Number(n)||0)}
-function dateLabel(d){return new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(d))}
-function status(p){return p.stock===0?'<span class="pill out">Rupture</span>':p.stock<=p.minimum?'<span class="pill low">Stock faible</span>':'<span class="pill">En stock</span>'}
-function toast(msg){const el=document.querySelector('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400)}
-function go(page){currentPage=page;document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.querySelector('#sidebar').classList.remove('open');render()}
-function head(kicker,title,desc,button=''){return '<div class="page-head"><div><div class="eyebrow">'+kicker+'</div><h1>'+title+'</h1><p>'+desc+'</p></div>'+button+'</div>'}
-function stat(label,value,sub,icon){return '<div class="stat"><div class="stat-top">'+label+'<span class="stat-icon">'+icon+'</span></div><strong>'+value+'</strong><small>'+sub+'</small></div>'}
-function productRows(list){if(!list.length)return '<div class="empty"><b>Aucun produit trouvé</b>Ajoutez un produit ou modifiez votre recherche.</div>';return '<div class="table-wrap"><table class="data-table"><thead><tr><th>Produit</th><th>Catégorie</th><th>Prix unitaire</th><th>Quantité</th><th>État</th><th>Action</th></tr></thead><tbody>'+list.map(p=>'<tr><td><span class="product-name">'+esc(p.name)+'</span><span class="subline">'+esc(p.sku||'Sans référence')+'</span></td><td>'+esc(p.category||'—')+'</td><td>'+money(p.price)+'</td><td><b>'+p.stock+'</b><span class="subline">Minimum : '+p.minimum+'</span></td><td>'+status(p)+'</td><td><button class="mini-action" onclick="editProduct('+p.id+')">Modifier</button> <button class="mini-action" onclick="quickMove('+p.id+')">Mouvement</button></td></tr>').join('')+'</tbody></table></div>'}
-function activityRows(list){if(!list.length)return '<div class="empty">Aucun mouvement enregistré.</div>';return '<div class="activity">'+list.slice(0,6).map(m=>'<div class="activity-row"><span class="activity-icon '+(m.type==='Sortie'?'out':'')+'">'+(m.type==='Sortie'?'↗':'↙')+'</span><div><b>'+esc(m.type)+' · '+esc(m.product)+'</b><small>'+esc(m.reason||'Mouvement de stock')+'</small></div><time>'+dateLabel(m.date)+'</time></div>').join('')+'</div>'}
-function dashboard(){const total=db.products.reduce((s,p)=>s+p.stock,0),low=db.products.filter(p=>p.stock<=p.minimum).length,value=db.products.reduce((s,p)=>s+p.stock*p.price,0);const months=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];const bars=[38,64,48,83,56,95,68];return head('TABLEAU DE BORD','Bonjour, bienvenue 👋','Voici ce qui se passe dans votre commerce aujourd’hui.','<button class="btn" onclick="openProduct()">＋ Ajouter un produit</button>')+'<section class="stats">'+stat('Références produits',db.products.length,'Articles dans votre catalogue','▤')+stat('Unités en stock',total,'Quantité totale disponible','▦')+stat('Alertes de stock',''+low,low?'<em>À réapprovisionner</em>':'Tout est à jour','⚑')+stat('Valeur du stock',money(value),'Valeur estimée au prix de vente','◈')+'</section><div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h3>Activité de la semaine</h3><p>Vue indicative des mouvements</p></div><span class="pill">Cette semaine</span></div><div class="chart">'+bars.map((v,i)=>'<div class="chart-col"><div class="bar" style="height:'+v*.7+'%"></div><div class="bar primary" style="height:'+v+'%"></div></div>').join('')+'</div><div class="chart-labels">'+months.map(x=>'<span>'+x+'</span>').join('')+'</div></section><section class="panel"><div class="panel-head"><div><h3>Derniers mouvements</h3><p>Suivi des entrées et sorties</p></div><button class="text-link" onclick="go(\'actions\')">Tout voir →</button></div>'+activityRows(db.movements)+'</section></div><section class="panel"><div class="panel-head"><div><h3>Surveillance des stocks</h3><p>Produits à surveiller en priorité</p></div><button class="text-link" onclick="go(\'products\')">Voir le catalogue →</button></div>'+productRows(db.products.filter(p=>p.stock<=p.minimum))+'</section>'}
-function productsPage(){return head('CATALOGUE','Produits & stocks','Gérez vos références, vos prix et vos niveaux de stock.','<button class="btn" onclick="openProduct()">＋ Nouveau produit</button>')+'<div class="toolbar"><label class="searchbox"><span>⌕</span><input id="productFilter" placeholder="Rechercher un produit, une référence…" oninput="filterProducts()"></label><select class="filter-select" id="stockFilter" onchange="filterProducts()"><option value="all">Tous les stocks</option><option value="low">Stock faible</option><option value="out">En rupture</option><option value="ok">En stock</option></select></div><section class="panel">'+productRows(db.products)+'</section>'}
-function searchPage(){return head('EXPLORER','Recherche','Retrouvez rapidement un produit dans votre catalogue.')+'<div class="panel"><label class="searchbox" style="max-width:none"><span>⌕</span><input id="globalSearch" placeholder="Nom, référence, catégorie…" oninput="globalFilter()" autofocus></label><div id="searchResults" style="margin-top:18px">'+productRows(db.products)+'</div></div>'}
-function notesPage(){return head('CARNET','Mes notes','Gardez vos idées, rappels et informations importantes à portée de main.','<button class="btn" onclick="openNote()">＋ Nouvelle note</button>')+(db.notes.length?'<div class="notes-grid">'+db.notes.map(n=>'<article class="note-card"><h3>'+esc(n.title)+'</h3><p>'+esc(n.body)+'</p><small>'+dateLabel(n.date)+'</small><div class="note-actions"><button class="mini-action" onclick="editNote('+n.id+')">Modifier</button><button class="mini-action" onclick="deleteNote('+n.id+')">Supprimer</button></div></article>').join('')+'</div>':'<section class="panel empty"><b>Votre carnet est vide</b>Créez une note pour garder une information importante.</section>')}
-function actionsPage(){return head('GESTION','Actions & mouvements','Enregistrez une entrée ou une sortie pour garder un historique fiable.')+'<div class="action-grid"><button class="action-tile" onclick="openMove(\'Entrée\')"><span>↙</span><b>Entrée de stock</b><small>Réception, achat ou retour fournisseur</small></button><button class="action-tile" onclick="openMove(\'Sortie\')"><span>↗</span><b>Sortie de stock</b><small>Vente, utilisation ou perte</small></button><button class="action-tile" onclick="openProduct()"><span>＋</span><b>Créer un produit</b><small>Ajouter une référence au catalogue</small></button></div><section class="panel"><div class="panel-head"><div><h3>Historique des mouvements</h3><p>Chaque opération est enregistrée avec sa date.</p></div></div>'+activityRows(db.movements)+'</section>'}
-function helpPage(){return head('CENTRE D’AIDE','Comment puis-je vous aider ?','Posez une question sur votre organisation ou choisissez un sujet.')+'<div class="help-layout"><section class="panel chat-box"><div class="chat-messages" id="chatMessages"><div class="bubble">Bonjour ! Je suis votre assistant Commerce Suivi. Je peux vous aider à comprendre vos stocks, organiser vos tâches ou vous guider dans l’application. Que souhaitez-vous faire ?</div></div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Écrivez votre question…" autocomplete="off"><button class="btn">Envoyer</button></form></section><section class="panel"><div class="panel-head"><h3>Sujets fréquents</h3></div><div class="suggestions"><button class="suggestion" data-question="Comment ajouter un produit ?">＋ Ajouter un produit</button><button class="suggestion" data-question="Comment faire une entrée de stock ?">↙ Faire une entrée de stock</button><button class="suggestion" data-question="Comment repérer les produits en rupture ?">⚑ Repérer les ruptures</button><button class="suggestion" data-question="Comment garder une trace de mes idées ?">▧ Organiser mes notes</button></div><p style="font-size:10px;color:#a1aab7;line-height:1.6;margin-top:18px">Assistant intégré de démonstration : les réponses sont générées localement à partir des fonctions de l’application. Aucune IA externe n’est connectée.</p></section></div>'}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function render(){const pages={dashboard,products:productsPage,search:searchPage,actions:actionsPage,notes:notesPage,help:helpPage};const names={dashboard:"Vue d'ensemble",products:'Produits & stocks',search:'Recherche',actions:'Actions & mouvements',notes:'Notes',help:'Assistant'};document.querySelector('#crumb').textContent=names[currentPage];document.querySelector('#pageContent').innerHTML=pages[currentPage]();if(currentPage==='help')bindChat()}
-function modal(title,desc,body,submit,label='Enregistrer'){const el=document.querySelector('#modal');el.innerHTML='<h2>'+title+'</h2><p>'+desc+'</p><form id="modalForm">'+body+'<div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Annuler</button><button class="btn">'+label+'</button></div></form>';document.querySelector('#modalBackdrop').classList.add('open');document.querySelector('#modalForm').onsubmit=e=>{e.preventDefault();submit(new FormData(e.target))}}
-function closeModal(){document.querySelector('#modalBackdrop').classList.remove('open')}
-function openProduct(id){const p=db.products.find(x=>x.id===id)||{};modal(id?'Modifier le produit':'Nouveau produit','Renseignez les informations de votre référence.','<div class="field"><label>Nom du produit *</label><input name="name" required value="'+esc(p.name||'')+'" placeholder="Ex. Cahier A4"></div><div class="field"><label>Référence</label><input name="sku" value="'+esc(p.sku||'')+'" placeholder="Ex. PAP-001"></div><div class="field"><label>Catégorie</label><input name="category" value="'+esc(p.category||'')+'" placeholder="Ex. Papeterie"></div><div class="field"><label>Prix unitaire (€) *</label><input name="price" type="number" min="0" step=".01" required value="'+(p.price??'')+'"></div><div class="field"><label>Quantité en stock *</label><input name="stock" type="number" min="0" step="1" required value="'+(p.stock??0)+'"></div><div class="field"><label>Seuil d’alerte</label><input name="minimum" type="number" min="0" step="1" value="'+(p.minimum??5)+'"></div>',f=>{const data=Object.fromEntries(f);data.price=+data.price;data.stock=+data.stock;data.minimum=+data.minimum;if(id)Object.assign(p,data);else db.products.unshift({id:Date.now(),...data});save();closeModal();render();toast(id?'Produit mis à jour':'Produit ajouté')})}
-function editProduct(id){openProduct(id)}
-function openNote(id){const n=db.notes.find(x=>x.id===id)||{};modal(id?'Modifier la note':'Nouvelle note','Notez ici un rappel ou une idée à conserver.','<div class="field"><label>Titre *</label><input name="title" required value="'+esc(n.title||'')+'" placeholder="Titre de la note"></div><div class="field"><label>Contenu *</label><textarea name="body" required placeholder="Votre note…">'+esc(n.body||'')+'</textarea></div>',f=>{const d=Object.fromEntries(f);if(id)Object.assign(n,d);else db.notes.unshift({id:Date.now(),...d,date:new Date().toISOString()});save();closeModal();render();toast('Note enregistrée')})}
-function editNote(id){openNote(id)}
-function deleteNote(id){if(confirm('Supprimer cette note ?')){db.notes=db.notes.filter(n=>n.id!==id);save();render();toast('Note supprimée')}}
-function openMove(type){const opts=db.products.map(p=>'<option value="'+p.id+'">'+esc(p.name)+' — stock : '+p.stock+'</option>').join('');modal(type+' de stock','Le stock sera automatiquement actualisé après validation.','<div class="field"><label>Type de mouvement</label><select name="type"><option '+(type==='Entrée'?'selected':'')+'>Entrée</option><option '+(type==='Sortie'?'selected':'')+'>Sortie</option></select></div><div class="field"><label>Produit *</label><select name="productId" required>'+opts+'</select></div><div class="field"><label>Quantité *</label><input name="quantity" type="number" min="1" step="1" value="1" required></div><div class="field"><label>Motif</label><input name="reason" placeholder="Ex. Achat fournisseur, vente…"></div>',f=>{const d=Object.fromEntries(f),p=db.products.find(x=>x.id===+d.productId),q=+d.quantity;if(!p)return;if(d.type==='Sortie'&&q>p.stock){toast('Stock insuffisant : '+p.stock+' disponible(s)');return}p.stock+=d.type==='Entrée'?q:-q;db.movements.unshift({id:Date.now(),product:p.name,type:d.type,quantity:q,date:new Date().toISOString(),reason:d.reason});save();closeModal();render();toast('Mouvement enregistré')})}
-function quickMove(id){openMove('Entrée');setTimeout(()=>{const s=document.querySelector('#modalForm select[name=productId]');if(s)s.value=id},0)}
-function filterProducts(){const q=(document.querySelector('#productFilter')?.value||'').toLowerCase(),f=document.querySelector('#stockFilter')?.value||'all';let a=db.products.filter(p=>(p.name+' '+p.sku+' '+p.category).toLowerCase().includes(q));if(f==='low')a=a.filter(p=>p.stock>0&&p.stock<=p.minimum);if(f==='out')a=a.filter(p=>p.stock===0);if(f==='ok')a=a.filter(p=>p.stock>p.minimum);const box=document.querySelector('#pageContent .panel');if(box)box.innerHTML=productRows(a)}
-function globalFilter(){const q=document.querySelector('#globalSearch').value.toLowerCase();document.querySelector('#searchResults').innerHTML=productRows(db.products.filter(p=>(p.name+' '+p.sku+' '+p.category).toLowerCase().includes(q)))}
-function answer(q){const s=q.toLowerCase();if(s.includes('ajout')||s.includes('créer'))return 'Pour ajouter un produit, ouvrez « Produits & stocks », puis cliquez sur « Nouveau produit ». Renseignez son nom, son prix, sa quantité et son seuil d’alerte, puis enregistrez.';if(s.includes('entrée')||s.includes('sortie')||s.includes('mouvement'))return 'Ouvrez « Actions & mouvements », choisissez Entrée de stock ou Sortie de stock, sélectionnez le produit et indiquez la quantité. Une sortie supérieure au stock disponible est bloquée.';if(s.includes('rupture')||s.includes('stock')){const low=db.products.filter(p=>p.stock<=p.minimum);return 'Vous avez '+low.length+' produit(s) à surveiller : '+(low.map(p=>p.name+' ('+p.stock+' en stock)').join(', ')||'aucun pour le moment')+'. Retrouvez-les dans Produits & stocks en filtrant par Stock faible.'}if(s.includes('note'))return 'Ouvrez « Notes », puis « Nouvelle note ». Vous pourrez y enregistrer un titre et un rappel, puis le modifier ou le supprimer.';return 'Je peux vous guider dans les produits, les stocks, les mouvements et les notes. Dites-moi ce que vous souhaitez faire, par exemple « comment enregistrer une sortie de stock ? ».'}
-function bindChat(){document.querySelector('#chatForm').onsubmit=e=>{e.preventDefault();const input=document.querySelector('#chatInput'),q=input.value.trim();if(!q)return;chat(q)};document.querySelectorAll('[data-question]').forEach(b=>b.onclick=()=>chat(b.dataset.question))}
-function chat(q){const box=document.querySelector('#chatMessages');box.insertAdjacentHTML('beforeend','<div class="bubble user">'+esc(q)+'</div><div class="bubble">'+esc(answer(q))+'</div>');document.querySelector('#chatInput').value='';box.scrollTop=box.scrollHeight}
-document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
-document.querySelector('#menuToggle').onclick=()=>document.querySelector('#sidebar').classList.toggle('open');
-document.querySelector('#modalBackdrop').addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModal()});
-document.querySelector('#today').textContent=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
-render();
+const STORAGE_KEY = "commerce-suivi-finance-v2";
+let transactions = [];
+let startingBalance = 3500;
+let currentPage = "dashboard";
+let apiConnected = false;
+let webhookConfigured = false;
+let eventStreamConnected = false;
+let sourceMode = "demo";
+let toastTimer;
+let eventStream;
+
+function isoDaysAgo(days, hour = 12) {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
+}
+
+function demoData() {
+  const items = [
+    ["income",1450,"Ventes boutique","Papeterie","Ventes",150],
+    ["expense",520,"Achat de marchandises","Papeterie","Achats",145],
+    ["income",2380,"Ventes en ligne","Informatique","Ventes",118],
+    ["expense",740,"Achat de matériel","Informatique","Achats",112],
+    ["income",890,"Ventes accessoires","Maison & déco","Ventes",78],
+    ["expense",250,"Publicité locale","Maison & déco","Marketing",72],
+    ["income",1720,"Ventes boutique","Papeterie","Ventes",35],
+    ["expense",630,"Réassort fournisseur","Papeterie","Achats",30],
+    ["income",2950,"Commandes web","Informatique","Ventes",18],
+    ["expense",910,"Achat de stock","Informatique","Achats",15],
+    ["income",1120,"Ventes accessoires","Maison & déco","Ventes",8],
+    ["expense",315,"Campagne publicitaire","Maison & déco","Marketing",6],
+    ["income",1860,"Ventes boutique","Papeterie","Ventes",2],
+    ["expense",690,"Réassort fournisseur","Papeterie","Achats",1],
+    ["expense",115,"Frais bancaires","Frais généraux","Frais",1]
+  ];
+  return items.map((x, i) => ({
+    id:"demo-" + i, type:x[0], amount:x[1], description:x[2], domain:x[3], category:x[4],
+    source:"Données de démonstration", occurredAt:isoDaysAgo(x[5],9 + i % 7), externalId:null
+  }));
+}
+
+function money(value) {
+  return new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:2}).format(Number(value)||0);
+}
+function number(value) { return new Intl.NumberFormat("fr-FR",{maximumFractionDigits:0}).format(Number(value)||0); }
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function shortDate(value) {
+  return new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(value));
+}
+function monthKey(date) {
+  const d = new Date(date);
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
+}
+function currentMonthTransactions() {
+  const key = monthKey(new Date());
+  return transactions.filter(t => monthKey(t.occurredAt) === key);
+}
+function sum(list,type) {
+  return list.filter(t => !type || t.type === type).reduce((total,t)=>total + Number(t.amount||0),0);
+}
+function totals(list) {
+  const revenue = sum(list,"income");
+  const expenses = sum(list,"expense");
+  return {revenue,expenses,result:revenue-expenses,margin:revenue ? ((revenue-expenses)/revenue)*100 : 0};
+}
+function monthName(date) {
+  return new Intl.DateTimeFormat("fr-FR",{month:"short"}).format(date).replace(".","");
+}
+function toast(message) {
+  const element = document.querySelector("#toast");
+  element.textContent = message;
+  element.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>element.classList.remove("show"),2600);
+}
+function demoOnly() {
+  return transactions.length > 0 && transactions.every(t => String(t.source||"").toLowerCase().includes("démonstration"));
+}
+function setConnection() {
+  const pill = document.querySelector("#connectionPill");
+  if (!pill) return;
+  if (apiConnected && eventStreamConnected) {
+    pill.className = "connection-pill online";
+    pill.innerHTML = "<i></i><span>Serveur connecté · direct</span>";
+  } else if (apiConnected) {
+    pill.className = "connection-pill";
+    pill.innerHTML = "<i></i><span>Serveur connecté</span>";
+  } else {
+    pill.className = "connection-pill demo";
+    pill.innerHTML = "<i></i><span>Mode local / démo</span>";
+  }
+}
+function persistLocal() {
+  localStorage.setItem(STORAGE_KEY,JSON.stringify({startingBalance,transactions}));
+}
+async function loadFromServer() {
+  try {
+    const response = await fetch("/api/transactions",{cache:"no-store"});
+    if (!response.ok) throw new Error("API indisponible");
+    const payload = await response.json();
+    transactions = Array.isArray(payload.transactions) ? payload.transactions : [];
+    startingBalance = Number(payload.startingBalance ?? 3500);
+    apiConnected = true;
+    sourceMode = "server";
+    const health = await fetch("/api/health",{cache:"no-store"}).then(r=>r.json()).catch(()=>({}));
+    webhookConfigured = Boolean(health.webhookConfigured);
+    persistLocal();
+  } catch {
+    apiConnected = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved && Array.isArray(saved.transactions)) {
+        transactions = saved.transactions;
+        startingBalance = Number(saved.startingBalance ?? 3500);
+      } else {
+        transactions = demoData();
+        startingBalance = 3500;
+        persistLocal();
+      }
+    } catch {
+      transactions = demoData();
+      startingBalance = 3500;
+    }
+    sourceMode = "local";
+  }
+  render();
+  setConnection();
+  if (apiConnected) connectEvents();
+}
+function connectEvents() {
+  if (typeof EventSource === "undefined") return;
+  if (eventStream) eventStream.close();
+  eventStream = new EventSource("/api/events");
+  eventStream.addEventListener("connected",()=>{
+    eventStreamConnected = true;
+    setConnection();
+  });
+  eventStream.addEventListener("transaction",async e=>{
+    let incoming = null;
+    try { incoming = JSON.parse(e.data).transaction; } catch {}
+    await refreshLive();
+    toast("Nouvelle opération reçue" + (incoming ? " : " + incoming.description : ""));
+  });
+  eventStream.addEventListener("transaction-deleted",refreshLive);
+  eventStream.onerror = ()=>{
+    eventStreamConnected = false;
+    setConnection();
+  };
+}
+async function refreshLive() {
+  if (!apiConnected) return;
+  try {
+    const r = await fetch("/api/transactions",{cache:"no-store"});
+    if (!r.ok) return;
+    const payload = await r.json();
+    transactions = payload.transactions || [];
+    startingBalance = Number(payload.startingBalance ?? 3500);
+    persistLocal();
+    render();
+  } catch {}
+}
+async function saveTransaction(data) {
+  const tx = {
+    type:data.type, amount:Number(data.amount), description:data.description.trim(),
+    domain:data.domain.trim() || "Non classé", category:data.category.trim() || "Autre",
+    occurredAt:data.occurredAt ? new Date(data.occurredAt + "T12:00:00").toISOString() : new Date().toISOString(),
+    source:"Saisie depuis Commerce Suivi"
+  };
+  if (!tx.description || !Number.isFinite(tx.amount) || tx.amount <= 0) {
+    toast("Vérifiez le libellé et le montant.");
+    return;
+  }
+  if (apiConnected) {
+    const response = await fetch("/api/transactions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(tx)});
+    const result = await response.json();
+    if (!response.ok) { toast(result.error || "Impossible d'enregistrer."); return; }
+    await refreshLive();
+  } else {
+    tx.id = "local-" + Date.now();
+    transactions.unshift(tx);
+    persistLocal();
+    render();
+  }
+  closeModal();
+  toast("Opération enregistrée.");
+}
+async function deleteTransaction(id) {
+  if (!confirm("Supprimer cette opération ?")) return;
+  if (apiConnected) {
+    const response = await fetch("/api/transactions/" + encodeURIComponent(id),{method:"DELETE"});
+    if (!response.ok) { toast("La suppression a échoué."); return; }
+    await refreshLive();
+  } else {
+    transactions = transactions.filter(t=>t.id!==id);
+    persistLocal();
+    render();
+  }
+  toast("Opération supprimée.");
+}
+function monthStats() {
+  const thisMonth = totals(currentMonthTransactions());
+  const prev = new Date();
+  prev.setMonth(prev.getMonth()-1);
+  const previous = totals(transactions.filter(t=>monthKey(t.occurredAt)===monthKey(prev)));
+  const cash = startingBalance + sum(transactions,"income") - sum(transactions,"expense");
+  return {thisMonth,previous,cash};
+}
+function trend(current, previous) {
+  if (!previous) return current ? "Nouveau ce mois-ci" : "Pas encore de données";
+  const delta = ((current-previous)/Math.abs(previous))*100;
+  const prefix = delta > 0 ? "+" : "";
+  return prefix + delta.toFixed(1).replace(".",",") + " % vs mois précédent";
+}
+function pageHead(kicker,title,description,button) {
+  return '<div class="page-head"><div><div class="eyebrow">'+kicker+'</div><h1>'+title+'</h1><p>'+description+'</p></div>'+(button||"")+'</div>';
+}
+function stat(label,value,detail,icon,kind) {
+  return '<article class="stat"><div class="stat-top"><span>'+label+'</span><span class="stat-icon '+(kind||"")+'">'+icon+'</span></div><strong>'+value+'</strong><small>'+detail+'</small></article>';
+}
+function chartMarkup() {
+  const months = [];
+  for (let i=5;i>=0;i--) {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth()-i);
+    const key = monthKey(d);
+    const values = totals(transactions.filter(t=>monthKey(t.occurredAt)===key));
+    months.push({label:monthName(d),income:values.revenue,expense:values.expenses});
+  }
+  const max = Math.max(100,...months.map(m=>Math.max(m.income,m.expense)));
+  return '<div class="chart-bars">'+months.map(m=>{
+    const ih = Math.max(m.income ? 4 : 0,(m.income/max)*100);
+    const eh = Math.max(m.expense ? 4 : 0,(m.expense/max)*100);
+    return '<div class="chart-month"><div class="bar-stack"><span class="bar income" style="height:'+ih+'%"></span><span class="bar expense" style="height:'+eh+'%"></span></div><small>'+m.label+'</small></div>';
+  }).join("")+'</div>';
+}
+function latestRows(list) {
+  if (!list.length) return '<div class="empty-state">Aucune transaction enregistrée.</div>';
+  return list.slice(0,6).map(t=>'<div class="activity-row"><span class="activity-icon '+(t.type==="income"?"income":"expense")+'">'+(t.type==="income"?"↙":"↗")+'</span><div class="activity-copy"><b>'+safe(t.description)+'</b><small>'+safe(t.domain||"Non classé")+' · '+safe(t.source||"Saisie")+'</small></div><div class="activity-amount '+(t.type==="income"?"positive":"negative")+'">'+(t.type==="income"?"+":"−")+money(t.amount)+'<small>'+shortDate(t.occurredAt)+'</small></div></div>').join("");
+}
+function dashboardPage() {
+  const s = monthStats();
+  const t = s.thisMonth;
+  const tx = currentMonthTransactions();
+  const isDemo = demoOnly();
+  const alerts = [];
+  if (t.result < 0) alerts.push("Les dépenses du mois dépassent les recettes.");
+  if (!transactions.length) alerts.push("Ajoutez vos premières opérations pour démarrer l'analyse.");
+  const best = domainPerformance().sort((a,b)=>b.result-a.result)[0];
+  if (best && best.result > 0) alerts.push("Le secteur « "+best.name+" » génère actuellement le meilleur résultat dans les données enregistrées.");
+  return pageHead("PILOTAGE FINANCIER","Votre activité, en un coup d’œil","Suivez votre trésorerie et vos résultats sans attendre.",'<button class="btn" onclick="openTransaction()">＋ Ajouter une opération</button>')+
+    (isDemo?'<div class="demo-banner"><span>ⓘ</span><div><b>Exemple de données fictives</b><small>Les montants affichés servent à illustrer l’application. Enregistrez vos propres opérations ou connectez un site pour voir vos chiffres réels.</small></div></div>':"")+
+    '<section class="stats">'+
+      stat("Trésorerie estimée",money(s.cash),"Solde initial + recettes − dépenses","◈")+
+      stat("Recettes du mois",money(t.revenue),trend(t.revenue,s.previous.revenue),"↙","positive")+
+      stat("Dépenses du mois",money(t.expenses),trend(t.expenses,s.previous.expenses),"↗","negative")+
+      stat("Résultat du mois",money(t.result),t.revenue?"Marge nette : "+t.margin.toFixed(1).replace(".",",")+" %":"En attente de recettes","◎",t.result>=0?"positive":"negative")+
+    '</section>'+
+    '<div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h3>Évolution financière</h3><p>Recettes et dépenses des six derniers mois</p></div><div class="chart-legend"><span><i class="legend-income"></i>Recettes</span><span><i class="legend-expense"></i>Dépenses</span></div></div>'+chartMarkup()+'</section>'+
+    '<section class="panel"><div class="panel-head"><div><h3>Lecture de l’agent</h3><p>Signaux issus des opérations enregistrées</p></div><span class="agent-mark">✳</span></div><div class="insight-list">'+(alerts.length?alerts.map((a,i)=>'<div class="insight-item"><span class="insight-number">'+(i+1)+'</span><p>'+safe(a)+'</p></div>').join(""):'<div class="empty-state">Ajoutez des opérations pour recevoir des signaux utiles.</div>')+'</div><button class="text-link" onclick="go(\\'assistant\\')">Ouvrir l’agent financier →</button></section></div>'+
+    '<section class="panel"><div class="panel-head"><div><h3>Transactions récentes</h3><p>Dernières recettes et dépenses</p></div><button class="text-link" onclick="go(\\'transactions\\')">Tout afficher →</button></div><div class="activity-list">'+latestRows(transactions.slice().sort((a,b)=>new Date(b.occurredAt)-new Date(a.occurredAt)))+'</div></section>';
+}
+function transactionRows(list) {
+  if (!list.length) return '<tr><td colspan="6"><div class="empty-state">Aucune opération ne correspond à ces filtres.</div></td></tr>';
+  return list.map(t=>'<tr><td><b>'+safe(t.description)+'</b><small>'+safe(t.source||"Saisie manuelle")+'</small></td><td><span class="type-pill '+t.type+'">'+(t.type==="income"?"Recette":"Dépense")+'</span></td><td>'+safe(t.domain||"Non classé")+'</td><td>'+safe(t.category||"Autre")+'</td><td class="amount-cell '+(t.type==="income"?"positive":"negative")+'">'+(t.type==="income"?"+":"−")+money(t.amount)+'</td><td>'+shortDate(t.occurredAt)+' <button class="delete-link" title="Supprimer" onclick="deleteTransaction(\\''+safe(t.id)+'\\')">×</button></td></tr>').join("");
+}
+function transactionsPage() {
+  return pageHead("JOURNAL FINANCIER","Transactions","Centralisez les recettes et dépenses, manuelles ou reçues depuis un site connecté.",'<button class="btn" onclick="openTransaction()">＋ Nouvelle opération</button>')+
+    '<div class="toolbar"><label class="searchbox"><span>⌕</span><input id="txSearch" placeholder="Rechercher un libellé ou un secteur…" oninput="filterTransactions()"></label><select class="filter-select" id="txType" onchange="filterTransactions()"><option value="all">Tous les types</option><option value="income">Recettes</option><option value="expense">Dépenses</option></select><select class="filter-select" id="txPeriod" onchange="filterTransactions()"><option value="all">Toutes les dates</option><option value="month">Ce mois</option><option value="30">30 derniers jours</option></select></div>'+
+    '<section class="panel"><div class="panel-head"><div><h3>Historique complet</h3><p>'+transactions.length+' opération(s) enregistrée(s)</p></div><button class="text-link" onclick="exportCsv()">Exporter CSV ↓</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Libellé / source</th><th>Type</th><th>Secteur</th><th>Catégorie</th><th>Montant</th><th>Date</th></tr></thead><tbody id="transactionRows">'+transactionRows(transactions.slice().sort((a,b)=>new Date(b.occurredAt)-new Date(a.occurredAt)))+'</tbody></table></div></section>';
+}
+function filterTransactions() {
+  const q=(document.querySelector("#txSearch")?.value||"").toLowerCase();
+  const type=document.querySelector("#txType")?.value||"all";
+  const period=document.querySelector("#txPeriod")?.value||"all";
+  const now=new Date();
+  const filtered=transactions.filter(t=>{
+    const matches=(t.description+" "+t.domain+" "+t.category+" "+t.source).toLowerCase().includes(q);
+    const matchesType=type==="all"||t.type===type;
+    let matchesPeriod=true;
+    if(period==="month") matchesPeriod=monthKey(t.occurredAt)===monthKey(now);
+    if(period==="30") matchesPeriod=(now-new Date(t.occurredAt))<=30*86400000;
+    return matches&&matchesType&&matchesPeriod;
+  }).sort((a,b)=>new Date(b.occurredAt)-new Date(a.occurredAt));
+  const body=document.querySelector("#transactionRows");
+  if(body) body.innerHTML=transactionRows(filtered);
+}
+function domainPerformance() {
+  const groups = new Map();
+  transactions.forEach(t=>{
+    const name=String(t.domain||"Non classé");
+    if(!groups.has(name)) groups.set(name,{name,revenue:0,expenses:0,count:0});
+    const g=groups.get(name);
+    if(t.type==="income") g.revenue+=Number(t.amount);
+    else g.expenses+=Number(t.amount);
+    g.count++;
+  });
+  return Array.from(groups.values()).map(g=>({...g,result:g.revenue-g.expenses,margin:g.revenue?((g.revenue-g.expenses)/g.revenue)*100:0})).sort((a,b)=>b.result-a.result);
+}
+function opportunitiesPage() {
+  const groups=domainPerformance();
+  const rows=groups.length?groups.map((g,i)=>{
+    const label=g.revenue===0?"Dépenses à suivre":g.result>0&&g.margin>=35?"Marge favorable":g.result>0?"Résultat positif":"Résultat négatif";
+    const klass=g.result>0?"good":"bad";
+    return '<tr><td><b>'+safe(g.name)+'</b><small>'+g.count+' opération(s)</small></td><td>'+money(g.revenue)+'</td><td>'+money(g.expenses)+'</td><td class="'+klass+'">'+money(g.result)+'</td><td>'+g.margin.toFixed(1).replace(".",",")+' %</td><td><span class="type-pill '+klass+'">'+label+'</span></td></tr>';
+  }).join(""):'<tr><td colspan="6"><div class="empty-state">Pas encore assez de données pour comparer des secteurs.</div></td></tr>';
+  const top=groups.find(g=>g.revenue>0);
+  const note=top?'Le meilleur résultat enregistré est actuellement « '+safe(top.name)+' » avec '+money(top.result)+' de résultat attribué.':'Ajoutez des transactions et associez-les à un secteur pour faire apparaître une comparaison.';
+  return pageHead("ANALYSE D’ACTIVITÉ","Quels secteurs sont rentables ?","Comparez les recettes et les dépenses que vous attribuez à chaque domaine.",'<button class="btn secondary" onclick="go(\\'transactions\\')">Voir les transactions</button>')+
+    '<div class="notice-card"><span>◈</span><div><b>Repérage des secteurs porteurs</b><p>'+note+' Cette comparaison décrit uniquement vos données saisies : elle ne prédit pas la demande du marché et ne garantit pas la rentabilité future.</p></div></div>'+
+    '<section class="panel"><div class="panel-head"><div><h3>Performance par secteur</h3><p>Les dépenses doivent être associées au secteur concerné pour comparer correctement les résultats.</p></div><span class="neutral-pill">Analyse interne</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Secteur / domaine</th><th>Recettes</th><th>Dépenses</th><th>Résultat attribué</th><th>Marge</th><th>Signal</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+
+    '<div class="tip-grid"><article class="tip-card"><span>01</span><b>Comparer dans la durée</b><p>Un secteur intéressant doit rester performant plusieurs mois, pas uniquement sur une vente exceptionnelle.</p></article><article class="tip-card"><span>02</span><b>Attribuer les coûts</b><p>Rattachez les achats, la publicité et les frais au bon secteur pour éviter de surestimer sa marge.</p></article><article class="tip-card"><span>03</span><b>Vérifier la demande</b><p>Une bonne marge ne suffit pas : confrontez-la au volume de clients, à la concurrence et aux stocks nécessaires.</p></article></div>';
+}
+function connectorsPage() {
+  const base=location.protocol==="file:"?"http://localhost:3000":location.origin;
+  const endpoint=base+"/api/webhook/financial";
+  const example=JSON.stringify({externalId:"commande-2026-001",type:"income",amount:129.9,description:"Commande #1001 payée",domain:"Accessoires",category:"Ventes web",occurredAt:new Date().toISOString(),source:"Mon site e-commerce"},null,2);
+  return pageHead("SYNCHRONISATION","Connecter votre site","Préparez la transmission automatique des opérations vers Commerce Suivi.")+
+    '<div class="connection-overview"><div class="connection-icon">⌁</div><div><b>'+(apiConnected?"API de Commerce Suivi disponible":"Serveur API non détecté")+'</b><p>'+(apiConnected?"Le tableau de bord échange avec son serveur. Le flux temps réel "+(eventStreamConnected?"est actif.":"est en attente."):"Lancez l’application avec le serveur Node.js pour recevoir des évènements en direct.")+'</p></div><span class="status-tag '+(apiConnected?"good":"pending")+'">'+(apiConnected?"Connecté":"Hors ligne")+'</span></div>'+
+    '<div class="connector-grid"><section class="panel"><div class="panel-head"><div><h3>Récepteur d’évènements financiers</h3><p>Adresse à renseigner dans les webhooks du site source</p></div><span class="status-tag '+(webhookConfigured?"good":"pending")+'">'+(webhookConfigured?"Secret configuré":"Secret à configurer")+'</span></div><label class="copy-label">URL du webhook</label><div class="copy-field"><code>'+safe(endpoint)+'</code><button class="btn secondary" onclick="copyText(\\''+safe(endpoint)+'\\')">Copier</button></div><div class="connector-steps"><div><b>1. Choisir la source</b><p>Exemples possibles : boutique e-commerce, système de caisse, facturation ou solution de paiement. Il faut utiliser l’API officielle ou les webhooks du service choisi.</p></div><div><b>2. Sécuriser la réception</b><p>Sur le serveur, configurez <code>COMMERCE_WEBHOOK_SECRET</code> dans le fichier <code>.env</code>. Ne placez jamais ce secret dans le navigateur ou dans un dépôt public.</p></div><div><b>3. Déclarer l’évènement</b><p>Configurez le site source pour envoyer une requête HTTP POST à cette URL lors d’un paiement confirmé ou d’une dépense enregistrée. L’en-tête attendu est <code>Authorization: Bearer VOTRE_SECRET</code>.</p></div></div></section>'+
+    '<section class="panel"><div class="panel-head"><div><h3>Format des données</h3><p>Exemple de transaction acceptée</p></div><button class="text-link" onclick="copyText(\\''+safe(example.replace(/'/g,"\\\\'"))+'\\')">Copier JSON</button></div><pre class="code-sample">'+safe(example)+'</pre><p class="small-note">Types acceptés : <code>income</code> (recette) ou <code>expense</code> (dépense). Le champ <code>externalId</code> permet d’éviter les doublons lors des renvois du même évènement.</p></section></div>'+
+    '<div class="notice-card subtle"><span>ⓘ</span><div><b>Aucune source externe n’est encore branchée</b><p>Le point de réception est prêt dans le code, mais aucun site ne transmet de données tant que son fournisseur et ses paramètres de webhook ne sont pas configurés. N’envoyez jamais de mot de passe bancaire : utilisez uniquement les autorisations officielles du service connecté.</p></div></div>'+
+    '<section class="panel"><div class="panel-head"><div><h3>Test de réception</h3><p>Vérifiez le serveur avant de connecter votre plateforme.</p></div></div><button class="btn secondary" onclick="checkConnection()">Tester la connexion</button><span class="test-result" id="connectionTest"></span></section>';
+}
+function assistantPage() {
+  const stats=monthStats();
+  const d=domainPerformance();
+  const top=d.find(g=>g.revenue>0);
+  const bottom=d.filter(g=>g.revenue>0).sort((a,b)=>a.result-b.result)[0];
+  const suggestions=[];
+  suggestions.push("Ce mois-ci, les recettes enregistrées sont de "+money(stats.thisMonth.revenue)+" et les dépenses de "+money(stats.thisMonth.expenses)+".");
+  if(stats.thisMonth.result<0) suggestions.push("Attention : votre résultat mensuel est négatif. Vérifiez les dépenses récurrentes et les achats.");
+  else if(stats.thisMonth.revenue>0) suggestions.push("Votre résultat mensuel est positif de "+money(stats.thisMonth.result)+". Continuez à suivre l’évolution de la marge.");
+  if(top) suggestions.push("Le secteur « "+top.name+" » affiche le résultat le plus élevé dans vos opérations : "+money(top.result)+".");
+  if(bottom && bottom.result<0) suggestions.push("Le secteur « "+bottom.name+" » est à examiner : ses dépenses attribuées dépassent ses recettes enregistrées.");
+  return pageHead("COPILOTE","Agent financier","Une aide de lecture pour comprendre les chiffres et détecter les signaux à vérifier.")+
+    '<div class="agent-banner"><div class="agent-avatar">✳</div><div><b>Agent de suivi actif</b><p>Analyse locale des transactions reçues. Les suggestions sont indicatives et ne remplacent pas un conseil comptable ou financier.</p></div><span class="status-tag good">Analyse disponible</span></div>'+
+    '<div class="assistant-grid"><section class="panel"><div class="panel-head"><div><h3>Analyse de vos chiffres</h3><p>Actualisée à partir des dernières données enregistrées</p></div></div><div class="insight-list">'+suggestions.map((s,i)=>'<div class="insight-item"><span class="insight-number">'+(i+1)+'</span><p>'+safe(s)+'</p></div>').join("")+'</div><button class="btn secondary" onclick="go(\\'opportunities\\')">Comparer les secteurs</button></section>'+
+    '<section class="panel chat-panel"><div class="panel-head"><div><h3>Poser une question</h3><p>Questions rapides sur votre suivi</p></div></div><div id="chatMessages" class="chat-messages"><div class="bubble">Bonjour ! Je peux résumer vos recettes et dépenses, comparer vos secteurs et attirer votre attention sur les résultats à vérifier.</div></div><form id="chatForm" class="chat-form"><input id="chatInput" autocomplete="off" placeholder="Ex. Quel secteur est le plus rentable ?"><button class="btn">Envoyer</button></form></section></div>';
+}
+function assistantAnswer(question) {
+  const q=question.toLowerCase();
+  const s=monthStats();
+  const groups=domainPerformance();
+  if(q.includes("recette")||q.includes("chiffre d'affaires")||q.includes("encaissé")) return "Les recettes enregistrées ce mois-ci s’élèvent à "+money(s.thisMonth.revenue)+". Sur toute la période, elles totalisent "+money(sum(transactions,"income"))+".";
+  if(q.includes("dépense")||q.includes("cout")||q.includes("coût")) return "Les dépenses enregistrées ce mois-ci s’élèvent à "+money(s.thisMonth.expenses)+". Sur toute la période, elles totalisent "+money(sum(transactions,"expense"))+".";
+  if(q.includes("trésorerie")||q.includes("solde")) return "La trésorerie estimée est de "+money(s.cash)+". Elle est calculée à partir du solde initial paramétré sur le serveur, augmenté des recettes et diminué des dépenses saisies.";
+  if(q.includes("marge")||q.includes("rentable")||q.includes("secteur")||q.includes("domaine")) {
+    const ranked=groups.filter(g=>g.revenue>0).sort((a,b)=>b.result-a.result);
+    if(!ranked.length) return "Je n’ai pas encore assez de recettes classées par secteur. Ajoutez vos ventes et associez-les à un domaine pour obtenir une comparaison.";
+    return "Dans les données actuelles, « "+ranked[0].name+" » présente le meilleur résultat attribué, avec "+money(ranked[0].result)+" et une marge de "+ranked[0].margin.toFixed(1).replace(".",",")+" %. Cela reflète uniquement vos opérations saisies, pas une étude complète du marché.";
+  }
+  if(q.includes("résultat")||q.includes("bénéfice")||q.includes("profit")) return "Votre résultat enregistré ce mois-ci est de "+money(s.thisMonth.result)+". Il correspond aux recettes moins les dépenses enregistrées pour le mois en cours.";
+  if(q.includes("connect")||q.includes("site")||q.includes("direct")) return "Ouvrez « Connexion en direct » pour obtenir l’URL webhook et le format des données. Le site source devra envoyer chaque paiement confirmé au serveur avec le secret partagé.";
+  return "Je peux analyser vos recettes, dépenses, trésorerie et secteurs d’activité. Essayez : « Quel secteur est le plus rentable ? », « Quelles sont mes dépenses ? » ou « Quelle est ma trésorerie ? ».";
+}
+function bindAssistant() {
+  const form=document.querySelector("#chatForm");
+  if(!form) return;
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const input=document.querySelector("#chatInput");
+    const q=input.value.trim();
+    if(!q) return;
+    const box=document.querySelector("#chatMessages");
+    box.insertAdjacentHTML("beforeend",'<div class="bubble user">'+safe(q)+'</div><div class="bubble">'+safe(assistantAnswer(q))+'</div>');
+    input.value="";
+    box.scrollTop=box.scrollHeight;
+  };
+}
+function openTransaction() {
+  const date=new Date().toISOString().slice(0,10);
+  const body='<div class="field"><label>Type d’opération *</label><select name="type"><option value="income">Recette</option><option value="expense">Dépense</option></select></div>'+
+    '<div class="field"><label>Libellé *</label><input name="description" required maxlength="180" placeholder="Ex. Vente boutique, achat fournisseur…"></div>'+
+    '<div class="form-pair"><div class="field"><label>Montant (€) *</label><input name="amount" type="number" min="0.01" step="0.01" required placeholder="0,00"></div><div class="field"><label>Date *</label><input name="occurredAt" type="date" value="'+date+'" required></div></div>'+
+    '<div class="field"><label>Secteur / domaine</label><input name="domain" placeholder="Ex. Papeterie, informatique…"></div>'+
+    '<div class="field"><label>Catégorie</label><select name="category"><option>Ventes</option><option>Achats</option><option>Marketing</option><option>Loyer</option><option>Salaires</option><option>Frais</option><option>Autre</option></select></div>';
+  openModal("Ajouter une opération","Chaque transaction alimente le suivi de trésorerie et l’analyse des secteurs.",body,async form=>{
+    await saveTransaction(Object.fromEntries(form));
+  });
+}
+function openModal(title,description,body,submit) {
+  const box=document.querySelector("#modal");
+  box.innerHTML='<h2>'+title+'</h2><p>'+description+'</p><form id="modalForm">'+body+'<div class="modal-actions"><button type="button" class="btn secondary" onclick="closeModal()">Annuler</button><button class="btn">Enregistrer</button></div></form>';
+  document.querySelector("#modalBackdrop").classList.add("open");
+  document.querySelector("#modalForm").onsubmit=async e=>{e.preventDefault();await submit(new FormData(e.target));};
+}
+function closeModal(){document.querySelector("#modalBackdrop").classList.remove("open");}
+function exportCsv() {
+  const rows=[["date","type","libelle","secteur","categorie","montant_eur","source"],...transactions.map(t=>[t.occurredAt,t.type,t.description,t.domain,t.category,t.amount,t.source])];
+  const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\\n");
+  const blob=new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="commerce-suivi-transactions.csv";a.click();
+  URL.revokeObjectURL(url);
+}
+async function copyText(value) {
+  try { await navigator.clipboard.writeText(value); toast("Copié dans le presse-papiers."); }
+  catch { toast("Copie impossible dans ce navigateur."); }
+}
+async function checkConnection() {
+  const result=document.querySelector("#connectionTest");
+  result.textContent="Vérification…";
+  try {
+    const response=await fetch("/api/health",{cache:"no-store"});
+    const health=await response.json();
+    apiConnected=Boolean(health.ok);
+    webhookConfigured=Boolean(health.webhookConfigured);
+    result.textContent=health.ok?"Serveur accessible · "+health.transactions+" transaction(s) · webhook "+(health.webhookConfigured?"configuré":"non configuré"):"Serveur indisponible.";
+    setConnection();
+  } catch {
+    result.textContent="Serveur non détecté. Lancez « npm start » dans le dossier du projet.";
+  }
+}
+function render() {
+  const pages={dashboard:dashboardPage,transactions:transactionsPage,opportunities:opportunitiesPage,connectors:connectorsPage,assistant:assistantPage};
+  const names={dashboard:"Vue financière",transactions:"Transactions",opportunities:"Rentabilité des secteurs",connectors:"Connexion en direct",assistant:"Agent financier"};
+  document.querySelector("#crumb").textContent=names[currentPage];
+  document.querySelector("#pageContent").innerHTML=pages[currentPage]();
+  document.querySelectorAll(".nav-item").forEach(button=>button.classList.toggle("active",button.dataset.page===currentPage));
+  document.querySelector("#sidebar").classList.remove("open");
+  if(currentPage==="assistant") bindAssistant();
+}
+document.querySelectorAll("[data-page]").forEach(button=>button.addEventListener("click",()=>{currentPage=button.dataset.page;render();}));
+document.querySelector("#menuToggle").addEventListener("click",()=>document.querySelector("#sidebar").classList.toggle("open"));
+document.querySelector("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")closeModal();});
+document.querySelector("#today").textContent=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long"}).format(new Date());
+loadFromServer();
