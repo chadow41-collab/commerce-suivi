@@ -145,6 +145,7 @@ function connectEvents() {
     toast("Nouvelle opération reçue" + (incoming ? " : " + incoming.description : ""));
   });
   eventStream.addEventListener("transaction-deleted",refreshLive);
+  eventStream.addEventListener("settings",refreshLive);
   eventStream.onerror = ()=>{
     eventStreamConnected = false;
     setConnection();
@@ -251,7 +252,7 @@ function dashboardPage() {
   if (!transactions.length) alerts.push("Ajoutez vos premières opérations pour démarrer l'analyse.");
   const best = domainPerformance().sort((a,b)=>b.result-a.result)[0];
   if (best && best.result > 0) alerts.push("Le secteur « "+best.name+" » génère actuellement le meilleur résultat dans les données enregistrées.");
-  return pageHead("PILOTAGE FINANCIER","Votre activité, en un coup d’œil","Suivez votre trésorerie et vos résultats sans attendre.",'<button class="btn" onclick="openTransaction()">＋ Ajouter une opération</button>')+
+  return pageHead("PILOTAGE FINANCIER","Votre activité, en un coup d’œil","Suivez votre trésorerie et vos résultats sans attendre.",'<div class="head-actions"><button class="btn secondary" onclick="openBalance()">Solde de départ</button><button class="btn" onclick="openTransaction()">＋ Ajouter une opération</button></div>')+
     (isDemo?'<div class="demo-banner"><span>ⓘ</span><div><b>Exemple de données fictives</b><small>Les montants affichés servent à illustrer l’application. Enregistrez vos propres opérations ou connectez un site pour voir vos chiffres réels.</small></div></div>':"")+
     '<section class="stats">'+
       stat("Trésorerie estimée",money(s.cash),"Solde initial + recettes − dépenses","◈")+
@@ -370,6 +371,26 @@ function bindAssistant() {
     input.value="";
     box.scrollTop=box.scrollHeight;
   };
+}
+function openBalance() {
+  const body='<div class="field"><label>Solde de départ (€) *</label><input name="startingBalance" type="number" step="0.01" required value="'+Number(startingBalance).toFixed(2)+'"></div><p class="form-help">Indiquez le solde de votre trésorerie au début de la période suivie. Ce montant sert de base au calcul de la trésorerie estimée.</p>';
+  openModal("Configurer le solde de départ","Utilisez un montant de départ vérifié dans vos comptes ou votre caisse.",body,async form=>{
+    const value=Number(form.get("startingBalance"));
+    if(!Number.isFinite(value)){toast("Montant invalide.");return;}
+    if(apiConnected){
+      const response=await fetch("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({startingBalance:value})});
+      const result=await response.json();
+      if(!response.ok){toast(result.error||"Mise à jour impossible.");return;}
+      startingBalance=Number(result.startingBalance);
+      await refreshLive();
+    }else{
+      startingBalance=value;
+      persistLocal();
+      render();
+    }
+    closeModal();
+    toast("Solde de départ mis à jour.");
+  });
 }
 function openTransaction() {
   const date=new Date().toISOString().slice(0,10);
