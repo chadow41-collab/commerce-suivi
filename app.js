@@ -1,4 +1,5 @@
 const STORAGE_KEY = "commerce-suivi-finance-v2";
+const NOTES_KEY = "commerce-suivi-notes-v1";
 let transactions = [];
 let startingBalance = 3500;
 let currentPage = "dashboard";
@@ -8,6 +9,7 @@ let eventStreamConnected = false;
 let sourceMode = "demo";
 let toastTimer;
 let eventStream;
+let notes = loadNotes();
 
 function isoDaysAgo(days, hour = 12) {
   const d = new Date();
@@ -93,8 +95,18 @@ function setConnection() {
     pill.innerHTML = "<i></i><span>Mode local / démo</span>";
   }
 }
+function loadNotes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NOTES_KEY) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch { return []; }
+}
+function persistNotes() {
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch {}
+}
 function persistLocal() {
-  localStorage.setItem(STORAGE_KEY,JSON.stringify({startingBalance,transactions}));
+  try { localStorage.setItem(STORAGE_KEY,JSON.stringify({startingBalance,transactions})); } catch {}
+  persistNotes();
 }
 async function loadFromServer() {
   try {
@@ -238,6 +250,31 @@ function chartMarkup() {
     return '<div class="chart-month"><div class="bar-stack"><span class="bar income" style="height:'+ih+'%"></span><span class="bar expense" style="height:'+eh+'%"></span></div><small>'+m.label+'</small></div>';
   }).join("")+'</div>';
 }
+function dailyIncomeChartMarkup() {
+  const days=[];
+  for(let i=6;i>=0;i--){
+    const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);
+    const total=transactions.filter(t=>t.type==="income"&&new Date(t.occurredAt).toDateString()===d.toDateString()).reduce((v,t)=>v+Number(t.amount||0),0);
+    days.push({label:new Intl.DateTimeFormat("fr-FR",{weekday:"short"}).format(d).replace(".",""),date:new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short"}).format(d),total});
+  }
+  const max=Math.max(1,...days.map(d=>d.total));
+  const sum7=days.reduce((v,d)=>v+d.total,0);
+  return '<div class="chart-summary"><strong>'+money(sum7)+'</strong><span>encaissé sur 7 jours</span></div><div class="daily-income-chart">'+days.map(d=>{
+    const height=d.total?Math.max(7,(d.total/max)*100):0;
+    return '<div class="daily-income-column" title="'+safe(d.date)+' · '+money(d.total)+'"><div class="daily-income-track"><span style="height:'+height+'%"></span></div><b>'+money(d.total).replace(",00 €"," €")+'</b><small>'+safe(d.label)+'</small></div>';
+  }).join("")+'</div>';
+}
+function incomeSectorChartMarkup() {
+  const groups=new Map();
+  transactions.filter(t=>t.type==="income").forEach(t=>{
+    const name=String(t.domain||"Non classé");
+    groups.set(name,(groups.get(name)||0)+Number(t.amount||0));
+  });
+  const ranked=Array.from(groups.entries()).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  if(!ranked.length) return '<div class="empty-state">Ajoutez des recettes pour afficher le classement.</div>';
+  const max=Math.max(1,...ranked.map(x=>x[1]));
+  return '<div class="sector-income-list">'+ranked.map(([name,value])=>'<div class="sector-income-row"><div class="sector-income-meta"><b>'+safe(name)+'</b><strong>'+money(value)+'</strong></div><div class="sector-income-track"><span style="width:'+(value/max*100)+'%"></span></div></div>').join("")+'</div>';
+}
 function latestRows(list) {
   if (!list.length) return '<div class="empty-state">Aucune transaction enregistrée.</div>';
   return list.slice(0,6).map(t=>'<div class="activity-row"><span class="activity-icon '+(t.type==="income"?"income":"expense")+'">'+(t.type==="income"?"↙":"↗")+'</span><div class="activity-copy"><b>'+safe(t.description)+'</b><small>'+safe(t.domain||"Non classé")+' · '+safe(t.source||"Saisie")+'</small></div><div class="activity-amount '+(t.type==="income"?"positive":"negative")+'">'+(t.type==="income"?"+":"−")+money(t.amount)+'<small>'+shortDate(t.occurredAt)+'</small></div></div>').join("");
@@ -245,7 +282,6 @@ function latestRows(list) {
 function dashboardPage() {
   const s = monthStats();
   const t = s.thisMonth;
-  const tx = currentMonthTransactions();
   const isDemo = demoOnly();
   const alerts = [];
   if (t.result < 0) alerts.push("Les dépenses du mois dépassent les recettes.");
@@ -262,6 +298,8 @@ function dashboardPage() {
     '</section>'+
     '<div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h3>Évolution financière</h3><p>Recettes et dépenses des six derniers mois</p></div><div class="chart-legend"><span><i class="legend-income"></i>Recettes</span><span><i class="legend-expense"></i>Dépenses</span></div></div>'+chartMarkup()+'</section>'+
     '<section class="panel"><div class="panel-head"><div><h3>Lecture de l’agent</h3><p>Signaux issus des opérations enregistrées</p></div><span class="agent-mark">✳</span></div><div class="insight-list">'+(alerts.length?alerts.map((a,i)=>'<div class="insight-item"><span class="insight-number">'+(i+1)+'</span><p>'+safe(a)+'</p></div>').join(""):'<div class="empty-state">Ajoutez des opérations pour recevoir des signaux utiles.</div>')+'</div><button class="text-link" onclick="go(&#39;assistant&#39;)">Ouvrir l’agent financier →</button></section></div>'+
+    '<div class="finance-charts-grid"><section class="panel"><div class="panel-head"><div><h3>Entrées d’argent par jour</h3><p>Recettes encaissées sur les 7 derniers jours</p></div><span class="chart-tag">7 jours</span></div>'+dailyIncomeChartMarkup()+'</section><section class="panel"><div class="panel-head"><div><h3>Recettes par secteur</h3><p>Les domaines qui génèrent le plus d’entrées</p></div><span class="chart-tag">Classement</span></div>'+incomeSectorChartMarkup()+'</section></div>'+
+    '<section class="panel"><div class="panel-head"><div><h3>Notes récentes</h3><p>Vos rappels et idées enregistrés sur cet appareil</p></div><button class="text-link" onclick="go(&#39;notes&#39;)">Voir les notes →</button></div>'+notesPreview()+'</section>'+
     '<section class="panel"><div class="panel-head"><div><h3>Transactions récentes</h3><p>Dernières recettes et dépenses</p></div><button class="text-link" onclick="go(&#39;transactions&#39;)">Tout afficher →</button></div><div class="activity-list">'+latestRows(transactions.slice().sort((a,b)=>new Date(b.occurredAt)-new Date(a.occurredAt)))+'</div></section>';
 }
 function transactionRows(list) {
@@ -314,6 +352,32 @@ function opportunitiesPage() {
     '<div class="notice-card"><span>◈</span><div><b>Repérage des secteurs porteurs</b><p>'+note+' Cette comparaison décrit uniquement vos données saisies : elle ne prédit pas la demande du marché et ne garantit pas la rentabilité future.</p></div></div>'+
     '<section class="panel"><div class="panel-head"><div><h3>Performance par secteur</h3><p>Les dépenses doivent être associées au secteur concerné pour comparer correctement les résultats.</p></div><span class="neutral-pill">Analyse interne</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Secteur / domaine</th><th>Recettes</th><th>Dépenses</th><th>Résultat attribué</th><th>Marge</th><th>Signal</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+
     '<div class="tip-grid"><article class="tip-card"><span>01</span><b>Comparer dans la durée</b><p>Un secteur intéressant doit rester performant plusieurs mois, pas uniquement sur une vente exceptionnelle.</p></article><article class="tip-card"><span>02</span><b>Attribuer les coûts</b><p>Rattachez les achats, la publicité et les frais au bon secteur pour éviter de surestimer sa marge.</p></article><article class="tip-card"><span>03</span><b>Vérifier la demande</b><p>Une bonne marge ne suffit pas : confrontez-la au volume de clients, à la concurrence et aux stocks nécessaires.</p></article></div>';
+}
+function notesPreview() {
+  if(!notes.length) return '<div class="empty-state">Aucune note pour le moment. Ajoutez un rappel depuis l’espace Notes.</div>';
+  return '<div class="notes-preview-list">'+notes.slice().sort((a,b)=>new Date(b.updatedAt||b.createdAt)-new Date(a.updatedAt||a.createdAt)).slice(0,3).map(n=>'<article class="note-preview"><span class="note-pin">▧</span><div><b>'+safe(n.title)+'</b><p>'+safe(n.body)+'</p><small>'+shortDate(n.updatedAt||n.createdAt)+'</small></div><button class="text-link" onclick="openNote('+Number(n.id)+')">Modifier</button></article>').join("")+'</div>';
+}
+function notesPage() {
+  const items=notes.slice().sort((a,b)=>new Date(b.updatedAt||b.createdAt)-new Date(a.updatedAt||a.createdAt));
+  return pageHead("CARNET PERSONNEL","Mes notes","Conservez vos rappels, idées commerciales et points à vérifier.",'<button class="btn" onclick="openNote()">＋ Nouvelle note</button>')+
+    '<div class="notice-card subtle"><span>ⓘ</span><div><b>Notes enregistrées sur cet appareil</b><p>Les notes sont conservées dans le navigateur utilisé. Elles ne sont pas envoyées au serveur ni partagées avec les autres appareils.</p></div></div>'+
+    (items.length?'<div class="notes-grid">'+items.map(n=>'<article class="note-card"><div class="note-card-top"><span class="note-pin">▧</span><small>'+shortDate(n.updatedAt||n.createdAt)+'</small></div><h3>'+safe(n.title)+'</h3><p>'+safe(n.body)+'</p><div class="note-card-actions"><button class="mini-action" onclick="openNote('+Number(n.id)+')">Modifier</button><button class="mini-action danger" onclick="deleteNote('+Number(n.id)+')">Supprimer</button></div></article>').join("")+'</div>':'<section class="panel empty-notes"><span>▧</span><b>Votre carnet est prêt</b><p>Créez une première note pour garder une idée, un rappel ou une action commerciale.</p><button class="btn" onclick="openNote()">＋ Créer ma première note</button></section>');
+}
+function openNote(id) {
+  const existing=notes.find(n=>Number(n.id)===Number(id));
+  const body='<div class="field"><label>Titre *</label><input name="title" required maxlength="100" value="'+safe(existing?.title||"")+'" placeholder="Ex. Appeler le fournisseur"></div><div class="field"><label>Note *</label><textarea name="body" required maxlength="3000" placeholder="Écrivez votre rappel ou votre idée…">'+safe(existing?.body||"")+'</textarea></div>';
+  openModal(existing?"Modifier la note":"Nouvelle note","Un carnet simple pour les idées et rappels de votre commerce.",body,form=>{
+    const data=Object.fromEntries(form);
+    const now=new Date().toISOString();
+    if(existing){existing.title=data.title.trim();existing.body=data.body.trim();existing.updatedAt=now;}
+    else notes.unshift({id:Date.now(),title:data.title.trim(),body:data.body.trim(),createdAt:now,updatedAt:now});
+    persistNotes();closeModal();render();toast("Note enregistrée.");
+  });
+}
+function deleteNote(id) {
+  if(!confirm("Supprimer cette note ?")) return;
+  notes=notes.filter(n=>Number(n.id)!==Number(id));
+  persistNotes();render();toast("Note supprimée.");
 }
 function connectorsPage() {
   const base=location.protocol==="file:"?"http://localhost:3000":location.origin;
@@ -439,8 +503,8 @@ async function checkConnection() {
   }
 }
 function render() {
-  const pages={dashboard:dashboardPage,transactions:transactionsPage,opportunities:opportunitiesPage,connectors:connectorsPage,assistant:assistantPage};
-  const names={dashboard:"Vue financière",transactions:"Transactions",opportunities:"Rentabilité des secteurs",connectors:"Connexion en direct",assistant:"Agent financier"};
+  const pages={dashboard:dashboardPage,transactions:transactionsPage,opportunities:opportunitiesPage,connectors:connectorsPage,notes:notesPage,assistant:assistantPage};
+  const names={dashboard:"Vue financière",transactions:"Transactions",opportunities:"Rentabilité des secteurs",connectors:"Connexion en direct",notes:"Notes",assistant:"Agent financier"};
   document.querySelector("#crumb").textContent=names[currentPage];
   document.querySelector("#pageContent").innerHTML=pages[currentPage]();
   document.querySelectorAll(".nav-item").forEach(button=>button.classList.toggle("active",button.dataset.page===currentPage));
