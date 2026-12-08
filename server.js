@@ -6,6 +6,14 @@ const crypto = require("node:crypto");
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, "data");
 const DATA_FILE = path.join(DATA_DIR, "finance.json");
+const ENV_FILE = path.join(ROOT, ".env");
+if (fs.existsSync(ENV_FILE)) {
+  const lines = fs.readFileSync(ENV_FILE, "utf8").split(/\\r?\\n/);
+  for (const line of lines) {
+    const match = line.match(/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)\\s*$/);
+    if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].replace(/^["\u0027]|["\u0027]$/g, "");
+  }
+}
 const PORT = Number(process.env.PORT || 3000);
 const WEBHOOK_SECRET = process.env.COMMERCE_WEBHOOK_SECRET || "";
 const MAX_BODY = 1024 * 1024;
@@ -153,6 +161,15 @@ async function handle(req, res) {
   }
   if (req.method === "GET" && pathname === "/api/transactions") {
     return sendJson(res, 200, { startingBalance: store.startingBalance, transactions: store.transactions, updatedAt: store.updatedAt });
+  }
+  if (req.method === "POST" && pathname === "/api/settings") {
+    const body = await readBody(req);
+    const balance = Number(body.startingBalance);
+    if (!Number.isFinite(balance) || Math.abs(balance) > 1000000000) return sendJson(res, 422, { error: "startingBalance doit être un nombre valide en euros." });
+    store.startingBalance = Math.round(balance * 100) / 100;
+    saveStore();
+    broadcast("settings", { startingBalance: store.startingBalance, updatedAt: store.updatedAt });
+    return sendJson(res, 200, { startingBalance: store.startingBalance });
   }
   if (req.method === "GET" && pathname === "/api/events") {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", "Connection": "keep-alive", "X-Accel-Buffering": "no" });
