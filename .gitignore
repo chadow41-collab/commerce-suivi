@@ -1,0 +1,5 @@
+node_modules/
+.env
+data/finance.json
+data/finance.json.tmp
+.DS_Store
