@@ -1,0 +1,13 @@
+{
+  "name": "commerce-suivi",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Suivi financier de commerce avec flux temps réel et réception webhook",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
