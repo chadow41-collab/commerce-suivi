@@ -6,10 +6,12 @@ Application web de pilotage financier pour un commerce général, avec une inter
 
 - **Vue financière** : trésorerie estimée, recettes, dépenses, résultat du mois et évolution sur six mois.
 - **Transactions** : ajout et suppression d’opérations, classement en recettes/dépenses, catégorie, secteur, date et source.
+- **Graphiques financiers** : évolution mensuelle, entrées d’argent par jour sur sept jours et recettes par secteur.
 - **Rentabilité des secteurs** : comparaison des recettes et dépenses rattachées à chaque domaine afin d’identifier les secteurs qui performent dans les données enregistrées.
 - **Agent financier** : résumé et réponses locales à des questions courantes à partir des transactions. Il s’agit d’un assistant à règles, pas d’un modèle d’IA distant.
 - **Connexion en direct** : API webhook entrante, détection des doublons avec `externalId` et diffusion des nouvelles opérations au navigateur par Server-Sent Events (SSE).
 - **Solde de départ** : paramétrage du solde initial utilisé pour estimer la trésorerie.
+- **Notes** : carnet personnel avec création, modification et suppression de notes, enregistré dans le navigateur de l’appareil.
 - **Export CSV** : export de l’historique des opérations.
 
 ## Démarrer sur ordinateur
@@ -84,6 +86,7 @@ Ne transmettez jamais de mot de passe bancaire ou de données de carte. Il faut 
 - La rentabilité par secteur est calculée uniquement sur les montants que vous associez à ce secteur. Elle ne constitue pas une étude de marché ni une prévision de rentabilité.
 - L’agent intégré applique des règles locales ; aucune IA distante n’est encore connectée.
 - Le MVP n’intègre pas encore de compte utilisateur ni de gestion des rôles. **Ne l’exposez pas sur Internet en l’état et ne l’utilisez pas pour stocker des identifiants bancaires.** Avant un déploiement public, il faut ajouter une authentification, des permissions, HTTPS, une validation/signature propre au fournisseur, une journalisation sécurisée et des sauvegardes.
+- Les notes restent dans le stockage local du navigateur : elles ne sont pas synchronisées entre appareils et sont supprimées si les données du navigateur sont effacées.
 - Le fichier `.env` et `data/finance.json` sont exclus du dépôt. Ne publiez jamais votre secret ni vos transactions réelles.
 
 ## Inspirations fonctionnelles
