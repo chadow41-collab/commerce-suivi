@@ -121,3 +121,54 @@ footer{text-align:center;color:#a5afbd;font-size:10px;padding:17px;border-top:1p
 
 .head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .form-help{margin:5px 0 0;color:#8a96a7;font-size:9px;line-height:1.55}
+
+
+/* Finition plus douce : surfaces et contrôles arrondis */
+:root{--surface-radius:19px}
+.stat,.panel,.tip-card,.note-card{border-radius:var(--surface-radius)}
+.workspace,.sidebar-note{border-radius:16px}
+.btn{border-radius:13px}
+.searchbox,.filter-select,.field input,.field textarea,.field select{border-radius:12px}
+.modal{border-radius:21px}
+.demo-banner,.notice-card,.agent-banner,.connection-overview{border-radius:15px}
+.chart-bars{border-radius:12px 12px 0 0;overflow:hidden}
+.chart-tag{font-size:8px;font-weight:700;color:#7a89a0;background:#f2f5fa;border-radius:20px;padding:6px 9px}
+.finance-charts-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:15px}
+.chart-summary{display:flex;align-items:baseline;gap:9px;margin:2px 0 14px}
+.chart-summary strong{font:800 21px var(--display);letter-spacing:-.7px;color:#243651}
+.chart-summary span{font-size:9px;color:#96a2b3}
+.daily-income-chart{height:166px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;padding:0 6px 0;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0,transparent 39px,#f1f3f7 40px)}
+.daily-income-column{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;gap:5px}
+.daily-income-track{height:110px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.daily-income-track span{width:min(24px,60%);min-height:0;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#7d96ff,#4e6de6);box-shadow:0 4px 10px #5574ed22;transition:height .25s ease}
+.daily-income-column b{font-size:8px;color:#6d7b90;font-weight:600;white-space:nowrap}
+.daily-income-column small{font-size:9px;color:#99a5b5;padding-bottom:8px}
+.sector-income-list{display:grid;gap:17px;padding:8px 2px}
+.sector-income-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:7px}
+.sector-income-meta b{font-size:10px;color:#5a687c;font-weight:600}
+.sector-income-meta strong{font-size:10px;color:#263852;font-weight:700}
+.sector-income-track{height:9px;background:#f0f3f8;border-radius:20px;overflow:hidden}
+.sector-income-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#91a6ff,#5270e8)}
+.notes-preview-list{display:grid}
+.note-preview{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid #f0f2f5}
+.note-preview:last-child{border-bottom:0}
+.note-pin{width:31px;height:31px;flex:0 0 31px;border-radius:11px;background:#eef2ff;color:#6178e5;display:grid;place-items:center}
+.note-preview>div{flex:1;min-width:0}
+.note-preview b{font-size:10px;color:#3b4b63}
+.note-preview p{font-size:9px;color:#7e8b9e;line-height:1.5;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.note-preview small,.note-card-top small{font-size:8px;color:#a1acba}
+.notes-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.note-card{padding:18px;display:flex;flex-direction:column;min-height:195px;box-shadow:0 5px 18px #1e34520a}
+.note-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.note-card h3{font:700 13px var(--display);color:#35445a;margin:0 0 9px;overflow-wrap:anywhere}
+.note-card>p{font-size:10px;line-height:1.65;color:#7d899b;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.note-card-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:auto;padding-top:16px}
+.mini-action{border:0;background:transparent;color:#73829a;font-size:9px;font-weight:700;padding:4px 0}
+.mini-action.danger{color:#c7656b}
+.empty-notes{display:flex;flex-direction:column;align-items:center;text-align:center;padding:45px 20px}
+.empty-notes>span{width:50px;height:50px;background:#eef2ff;border-radius:17px;color:#6178e5;display:grid;place-items:center;font-size:23px;margin-bottom:14px}
+.empty-notes b{font:700 13px var(--display);color:#394960}
+.empty-notes p{max-width:330px;color:#8a96a7;font-size:10px;line-height:1.6;margin:7px 0 17px}
+@media(max-width:1100px){.notes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.finance-charts-grid{grid-template-columns:1fr}.notes-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.daily-income-chart{gap:4px}.daily-income-column b{font-size:7px}.notes-grid{grid-template-columns:1fr}}
