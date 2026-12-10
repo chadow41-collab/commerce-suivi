@@ -1,50 +1,150 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101b2d">
-  <meta name="description" content="Commerce Suivi — suivi financier, rentabilité par secteur et mises à jour en temps réel.">
-  <title>Commerce Suivi — Pilotage financier</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07100f" />
+  <meta name="description" content="La Veillée — un jeu de Loup-Garou en 3D contre des personnages animés par une IA locale." />
+  <title>La Veillée — Loup-Garou 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+  </script>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" data-page="dashboard"><span class="brand-mark">C<span>+</span></span><span>commerce<span class="brand-light">suivi</span></span></a>
-      <div class="workspace"><span class="workspace-dot"></span><span><b>Pilotage financier</b><small>Mon activité commerciale</small></span><span class="chevron">⌄</span></div>
-      <p class="nav-caption">PILOTAGE</p>
-      <nav class="nav">
-        <button class="nav-item active" data-page="dashboard"><span>▦</span>Vue financière</button>
-        <button class="nav-item" data-page="transactions"><span>↕</span>Transactions</button>
-        <button class="nav-item" data-page="opportunities"><span>◈</span>Rentabilité des secteurs</button>
-        <button class="nav-item" data-page="connectors"><span>⌁</span>Connexion en direct</button>
-        <button class="nav-item" data-page="notes"><span>▧</span>Notes</button>
-      </nav>
-      <p class="nav-caption nav-caption-secondary">ACCOMPAGNEMENT</p>
-      <nav class="nav">
-        <button class="nav-item" data-page="assistant"><span>✳</span>Agent financier</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="sidebar-note"><span class="help-icon">✦</span><b>Votre copilote financier</b><p>Suivez les entrées, les sorties et les marges pour mieux décider.</p><button data-page="assistant">Voir les analyses <span>→</span></button></div>
-        <div class="profile"><div class="avatar">CS</div><span><b>Mon commerce</b><small>Compte local</small></span><span class="more">•••</span></div>
+  <main id="app" class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark">☾</div>
+        <div>
+          <div class="brand-name">LA VEILLÉE</div>
+          <div class="brand-subtitle">LOUP-GAROU · EXPÉRIENCE 3D</div>
+        </div>
       </div>
-    </aside>
-    <main class="main">
-      <header class="topbar">
-        <button class="mobile-menu" id="menuToggle" aria-label="Ouvrir le menu">☰</button>
-        <div class="breadcrumbs">Pilotage <span>/</span> <b id="crumb">Vue financière</b></div>
-        <div class="top-actions"><span class="connection-pill" id="connectionPill"><i></i><span>Mode démo</span></span><span class="today" id="today"></span><button class="avatar small" aria-label="Compte">CS</button></div>
-      </header>
-      <div class="content" id="pageContent"></div>
-      <footer>Commerce Suivi <span>·</span> Les données de démonstration sont fictives. Ne saisissez pas vos identifiants bancaires dans cette application.</footer>
-    </main>
+      <div class="topbar-center">
+        <span id="phase-dot" class="phase-dot"></span>
+        <span id="phase-label">EN ATTENTE DU VILLAGE</span>
+        <span class="topbar-divider">/</span>
+        <span id="round-label">JOUR 01</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="online-status"><i></i> IA LOCALE ACTIVE</span>
+        <button id="sound-toggle" class="icon-button" type="button" title="Activer ou couper le son" aria-label="Activer ou couper le son">♫</button>
+      </div>
+    </header>
+
+    <section class="game-layout">
+      <section class="world-panel" aria-label="Village en trois dimensions">
+        <div id="world" class="world-canvas"></div>
+        <div class="world-vignette"></div>
+        <div class="world-heading">
+          <div class="eyebrow" id="location-eyebrow">BRUMEBOIS · PAYS DES LÉGENDES</div>
+          <h1 id="world-title">Le village s'éveille</h1>
+          <p id="world-subtitle">La vérité se cache derrière chaque regard.</p>
+        </div>
+        <div class="world-controls-hint"><span>DRAG</span> tourner la caméra <b>·</b> <span>MOLETTE</span> zoomer</div>
+        <div class="world-bottom-hud">
+          <div class="hud-count"><span class="hud-count-icon alive-icon">✦</span><strong id="alive-count">—</strong><small>EN VIE</small></div>
+          <div class="hud-count"><span class="hud-count-icon dead-icon">†</span><strong id="dead-count">—</strong><small>ÉLIMINÉS</small></div>
+          <div class="hud-weather"><span class="weather-moon">☾</span><div><strong id="weather-label">Brume légère</strong><small id="weather-sub">Le vent porte des murmures…</small></div></div>
+        </div>
+        <div id="scene-toast" class="scene-toast" aria-live="polite"></div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="role-section">
+          <div class="section-heading"><span>TON RÔLE SECRET</span><span class="private-tag">PRIVÉ</span></div>
+          <div id="role-card" class="role-card role-hidden">
+            <div id="role-seal" class="role-seal"><span id="role-symbol">?</span></div>
+            <div class="role-copy"><strong id="role-name">À DÉCOUVRIR</strong><span id="role-team">DISTRIBUTION EN COURS</span><p id="role-description">Ton identité sera révélée au début de la partie.</p></div>
+          </div>
+        </section>
+
+        <section class="roster-section">
+          <div class="section-heading"><span>LES HABITANTS</span><span id="roster-count" class="muted-count">0 JOUEUR</span></div>
+          <div id="roster" class="roster-list"><div class="empty-roster">Le village attend ses habitants…</div></div>
+        </section>
+
+        <section class="chronicle-section">
+          <div class="section-heading"><span>CHRONIQUE DU VILLAGE</span><span class="chronicle-live"><i></i> EN DIRECT</span></div>
+          <div id="chronicle" class="chronicle-list"><div class="chronicle-empty">Les événements apparaîtront ici.</div></div>
+        </section>
+
+        <section class="oracle-card">
+          <div class="oracle-orb">✧</div>
+          <div><strong>LA VEILLEUSE</strong><span id="oracle-status">Observe les habitants et leurs mensonges.</span></div>
+          <span class="oracle-pulse"></span>
+        </section>
+      </aside>
+    </section>
+
+    <footer class="actionbar">
+      <div class="action-context">
+        <div class="action-icon" id="action-icon">✦</div>
+        <div class="action-text"><strong id="action-title">Le village est prêt</strong><span id="action-description">Lance une partie pour découvrir ton rôle.</span></div>
+      </div>
+      <div class="action-right">
+        <div id="selection-hint" class="selection-hint">CHOISIS TON DESTIN</div>
+        <button id="main-action" class="primary-button" type="button" disabled><span id="main-action-label">COMMENCER</span><span class="button-arrow">↗</span></button>
+      </div>
+    </footer>
+  </main>
+
+  <div id="welcome-modal" class="modal-backdrop visible">
+    <div class="welcome-card modal-card">
+      <div class="welcome-ornament">☾</div>
+      <div class="eyebrow centered">UNE NUIT · MILLE MENSONGES</div>
+      <h2>Bienvenue à<br><em>Brumebois</em></h2>
+      <p class="welcome-lead">La nuit tombe. Les loups sont déjà parmi nous.<br>À qui feras-tu confiance ?</p>
+      <div class="welcome-form">
+        <label for="player-name">TON NOM DANS LE VILLAGE</label>
+        <input id="player-name" type="text" maxlength="18" value="Voyageur" autocomplete="off" />
+        <label for="player-count">TAILLE DU VILLAGE</label>
+        <select id="player-count"><option value="8">8 habitants · partie rapide</option><option value="10" selected>10 habitants · équilibre</option><option value="12">12 habitants · grand village</option></select>
+        <label for="difficulty">INTELLIGENCE DE LA VEILLEUSE</label>
+        <select id="difficulty"><option value="calm">Douce · pour découvrir</option><option value="sharp" selected>Rusée · recommandée</option><option value="nightmare">Implacable · sans pitié</option></select>
+        <button id="start-game" class="primary-button welcome-start" type="button"><span>ENTRER DANS LE VILLAGE</span><span class="button-arrow">↗</span></button>
+      </div>
+      <div class="welcome-foot"><span>✦</span> 3D INTERACTIVE <span>·</span> PERSONNAGES IA <span>·</span> GRATUIT</div>
+    </div>
   </div>
-  <div class="toast" id="toast" role="status"></div>
-  <div class="modal-backdrop" id="modalBackdrop"><section class="modal" id="modal" role="dialog" aria-modal="true"></section></div>
-  <script src="app.js"></script>
+
+  <div id="role-modal" class="modal-backdrop">
+    <div class="role-reveal-card modal-card">
+      <div class="eyebrow centered">LE DESTIN A PARLÉ</div>
+      <div class="reveal-sigil" id="reveal-symbol">✦</div>
+      <h2 id="reveal-role">Ton rôle</h2>
+      <div id="reveal-team" class="reveal-team">CAMP DU VILLAGE</div>
+      <p id="reveal-description">Ton pouvoir sera révélé ici.</p>
+      <div id="reveal-teammates" class="teammate-note"></div>
+      <button id="reveal-continue" class="primary-button" type="button"><span>ACCEPTER MON DESTIN</span><span class="button-arrow">↗</span></button>
+    </div>
+  </div>
+
+  <div id="decision-modal" class="modal-backdrop">
+    <div class="decision-card modal-card">
+      <div class="eyebrow centered" id="decision-eyebrow">LA NUIT T'APPELLE</div>
+      <div class="decision-symbol" id="decision-symbol">☾</div>
+      <h2 id="decision-title">Choisis avec soin</h2>
+      <p id="decision-description">Chaque décision a un prix.</p>
+      <div id="decision-choices" class="decision-choices"></div>
+      <button id="decision-skip" class="text-button" type="button">PASSER CETTE ACTION</button>
+    </div>
+  </div>
+
+  <div id="end-modal" class="modal-backdrop">
+    <div class="end-card modal-card">
+      <div class="eyebrow centered">LA BRUME SE DISSIPE</div>
+      <div id="end-symbol" class="end-symbol">✦</div>
+      <h2 id="end-title">Fin de partie</h2>
+      <p id="end-description"></p>
+      <div id="end-stats" class="end-stats"></div>
+      <button id="restart-game" class="primary-button" type="button"><span>RECOMMENCER UNE PARTIE</span><span class="button-arrow">↗</span></button>
+    </div>
+  </div>
+
+  <script type="module" src="./boot.js"></script>
 </body>
 </html>

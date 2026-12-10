@@ -1,13 +1,18 @@
 {
-  "name": "commerce-suivi",
-  "version": "0.2.0",
+  "name": "la-veillee-loup-garou-3d",
+  "version": "1.0.0",
   "private": true,
-  "description": "Suivi financier de commerce avec flux temps réel et réception webhook",
+  "type": "module",
+  "description": "Jeu de Loup-Garou 3D jouable en solo contre des villageois pilotés par La Veilleuse.",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
   },
-  "engines": {
-    "node": ">=18"
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.5"
   }
 }
