@@ -1,6 +1,6 @@
 (async () => {
   try {
-    const response = await fetch('./public/boot-app.js.gz?v=chat-musique-4');
+    const response = await fetch('./public/boot-app.js.gz?v=chat-musique-5');
     if (!response.ok) throw new Error(`Impossible de charger le moteur du jeu (${response.status}).`);
     const source = await new Response(
       response.body.pipeThrough(new DecompressionStream('gzip')),
