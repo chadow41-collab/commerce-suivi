@@ -123,7 +123,7 @@
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.key.toLowerCase() !== 'e') return;
       if (!welcome.classList.contains('visible')) return;
       const target = event.target;
-      if (target instanceof HTMLElement && target.matches('input,select,textarea,[contenteditable="true"]')) return;
+      if (target instanceof HTMLElement && target.matches('input,textarea,[contenteditable="true"]')) return;
       event.preventDefault();
       if (!cardDrawn) draw();
       else startButton.click();
